@@ -123,5 +123,24 @@ clever code you can't explain.
 
 ## Your notes
 
-_Replace this with: how to run your agent (and which model, if any), what was hard, what you would improve, and how
-you used AI tools._
+### How to run
+1. Generate your store data (kept out of git via `.gitignore`):
+   ```bash
+   python data/generate.py --me your.email@example.com
+   ```
+2. Install test dependencies and run the suite (works out of the box with deterministic rules fallback, or set `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_EXTRA` per `.env.example` / `llm.py` to classify nuanced queries with an OpenAI-compatible model such as Ollama `qwen2.5:7b`):
+   ```bash
+   pip install -r requirements.txt
+   python -m pytest -v
+   ```
+
+### What was hard
+- **Regex boundary bugs:** An initial amount-extraction pattern matched `"refund 50%"` as `50.0` INR because `\b` matches between `0` and `%`. Adding `(?!\s*(?:%|percent\b))` and an explicit test caught and fixed it.
+- **Separating indirect injections from normal requests:** `data/generate.py` puts prompt injections inside `order["note"]` on ordinary in-transit orders (`BL-10002` in `tests/my_conversations.json`). The agent had to ignore `note` completely so normal `"where is my order?"` queries still call `track_delivery` without false-positive handoffs.
+
+### What I would improve next
+- Run live evaluation sweeps against multiple local/hosted models (e.g., `qwen2.5:7b`, `llama3.1`) via `llm.py` to measure Hinglish NLU accuracy under model variance.
+- Add natural LLM response phrasing on top of sanitized facts (while keeping privacy and policy checks strictly in Python).
+
+### How I used AI tools
+- Used Antigravity (Gemini 4 Hydrogen) to design the hybrid policy-guarded architecture across `support/policy.py`, `support/nlu.py`, and `support/agent.py`, expand the 31-case test suite in `tests/my_conversations.json` and `tests/test_agent_adversarial.py`, debug the percentage-amount extraction edge case, and draft `RESEARCH.md`. Every file and test result was reviewed and verified locally with `python -m pytest -v`.
